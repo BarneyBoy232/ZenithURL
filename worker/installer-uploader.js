@@ -211,11 +211,19 @@ async function handlePublish(request, url, env) {
     ? (url.searchParams.get('platform') || 'Other')
     : (existing && existing.platform) || 'Other';
 
+  // Status: set it if this request supplies a valid one; otherwise keep the
+  // existing status on a replace, or default to 'finished' for a brand-new app.
+  // So the key CAN change status, and a plain re-publish never resets it.
+  const VALID_STATUS = ['finished', 'unfinished', 'on_hold'];
+  const statusParam = (url.searchParams.get('status') || '').trim().toLowerCase();
+  const status = VALID_STATUS.includes(statusParam)
+    ? statusParam
+    : (existing && existing.status) || 'finished';
+
   const uploaded = await uploadToGitHub(bytes, filename, env);
   await writeAppDoc(token, id, {
-    name, description, platform,
+    name, description, platform, status,
     fileUrl: uploaded.downloadUrl, fileName: filename, assetId: uploaded.assetId, size: uploaded.size,
-    status: (existing && existing.status) || 'finished',      // keep the admin's status on replace
     createdAt: (existing && existing.createdAt) || Date.now(), // keep its place in the list on replace
   });
   // Remove the previous installer file so a replace doesn't leave an orphan behind.
